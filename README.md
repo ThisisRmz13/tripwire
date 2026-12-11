@@ -2,6 +2,8 @@
 
 AI consensus check for honeypot and rug patterns in EVM token source code. Point Tripwire at a token address and it fetches the verified source from Sourcify, or submit an https source link or pasted source as UNVERIFIED. GenLayer validators read the code with an LLM and agree on SAFE, SUSPICIOUS, HONEYPOT or UNREADABLE, with short reasons. The verdict is stored on chain.
 
+![Tripwire web app](docs/Website.png)
+
 ## Live config
 
 - Network: GenLayer Studionet (test network), chain ID 61999, RPC `https://studio.genlayer.com/api`
