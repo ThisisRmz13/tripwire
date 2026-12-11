@@ -152,10 +152,50 @@ textarea:disabled {
 
 .wallet {
   display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.wallet-account {
+  display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
   min-width: 0;
+}
+
+.wallet .eyebrow-label {
+  text-transform: none;
+}
+
+.wallet .wallet-toggle {
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.wallet-note {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.wallet-note[data-tone="error"] {
+  color: var(--bad);
+}
+
+.wallet-note[data-tone="success"] {
+  color: var(--ok);
+}
+
+.wallet-note[data-tone="warning"] {
+  color: var(--accent);
 }
 
 .wallet-status {
@@ -817,11 +857,19 @@ textarea:disabled {
   }
 
   .wallet {
-    align-items: stretch;
+    justify-content: flex-start;
+  }
+
+  .wallet-account {
+    align-items: flex-start;
   }
 
   .wallet-status {
     max-width: none;
+    text-align: left;
+  }
+
+  .wallet-note {
     text-align: left;
   }
 

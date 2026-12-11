@@ -16,8 +16,12 @@
       <p class="network">GenLayer Studionet (test network), reads need no wallet</p>
     </div>
     <div class="wallet">
-      <span class="eyebrow-label">Temporary write account</span>
-      <p id="wallet-status" class="wallet-status mono" role="status" aria-live="polite"></p>
+      <div class="wallet-account">
+        <span id="wallet-label" class="eyebrow-label">Studio wallet connected</span>
+        <p id="wallet-status" class="wallet-status mono" role="status" aria-live="polite"></p>
+      </div>
+      <button id="wallet-toggle" class="btn btn-secondary wallet-toggle" type="button">Use your wallet</button>
+      <p id="wallet-note" class="wallet-note" role="status" aria-live="polite" hidden></p>
     </div>
   </header>
 
@@ -26,7 +30,7 @@
       <h1 id="page-title">Read the code before you trust the token.</h1>
       <div class="masthead-copy">
         <p>Tripwire fetches token source, sends it to GenLayer validators for an AI review, and stores the agreed verdict on chain. Validators check the same source and compare their results before anything is saved.</p>
-        <p>The chain selector is the token's chain. Checks run on GenLayer Studionet (test network). Writes use a temporary browser account, so no wallet is needed.</p>
+        <p>The chain selector is the token's chain. Checks run on GenLayer Studionet (test network). Writes use the temporary Studio wallet by default. Use your wallet from the header if you prefer.</p>
       </div>
     </section>
 
@@ -143,7 +147,7 @@
 
   <footer class="site-footer page">
     <div class="footer-links">
-      <a id="repo-link" href="https://github.com/thisisrmz13/tripwire" rel="noreferrer noopener" target="_blank">Source on GitHub</a>
+      <a id="repo-link" href="https://github.com/ThisisRmz13/tripwire" rel="noreferrer noopener" target="_blank">Source on GitHub</a>
       <a id="contract-link" href="#" rel="noreferrer noopener" target="_blank" hidden>Contract on the explorer</a>
       <span id="contract-missing">Contract not deployed yet</span>
     </div>

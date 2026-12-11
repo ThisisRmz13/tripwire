@@ -5,10 +5,12 @@ const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
 const READ_RETRIES = 240;
 
 let readClient = null;
-let writeClient = null;
+let temporaryClient = null;
+let walletClient = null;
 
-// The write account is generated in the browser and kept in memory only.
-let writeAccount = null;
+// The temporary Studio wallet is generated in the browser and kept in memory only.
+let temporaryAccount = null;
+let walletAddress = "";
 
 export function contractAddress() {
   return CONTRACT_ADDRESS.trim();
@@ -26,17 +28,75 @@ export function isAddressValid(value) {
   return ADDRESS_RE.test(value);
 }
 
+function temporaryAccountAddress() {
+  if (!temporaryAccount) temporaryAccount = createAccount();
+  return temporaryAccount.address;
+}
+
 export function currentAccount() {
-  if (!writeAccount) writeAccount = createAccount();
-  return writeAccount.address;
+  return walletAddress || temporaryAccountAddress();
+}
+
+export function usingWallet() {
+  return walletAddress !== "";
+}
+
+export async function connectWallet() {
+  if (!window.ethereum) {
+    throw new Error("No browser wallet found.");
+  }
+  const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+  const address = Array.isArray(accounts) ? String(accounts[0] || "") : "";
+  if (!ADDRESS_RE.test(address)) {
+    throw new Error("The wallet did not share an address.");
+  }
+  const client = createClient({
+    chain: NETWORK,
+    account: address,
+    provider: window.ethereum,
+  });
+  await client.connect("studionet");
+  walletAddress = address;
+  walletClient = client;
+  return address;
+}
+
+export function useWalletAccount(address) {
+  if (!ADDRESS_RE.test(address)) {
+    useTemporaryAccount();
+    return currentAccount();
+  }
+  walletAddress = address;
+  walletClient = createClient({
+    chain: NETWORK,
+    account: address,
+    provider: window.ethereum,
+  });
+  return walletAddress;
+}
+
+export function useTemporaryAccount() {
+  walletAddress = "";
+  walletClient = null;
+  return temporaryAccountAddress();
 }
 
 function getWriteClient() {
-  if (!writeClient) {
-    currentAccount();
-    writeClient = createClient({ chain: NETWORK, account: writeAccount });
+  if (walletAddress) {
+    if (!walletClient) {
+      walletClient = createClient({
+        chain: NETWORK,
+        account: walletAddress,
+        provider: window.ethereum,
+      });
+    }
+    return walletClient;
   }
-  return writeClient;
+  if (!temporaryClient) {
+    temporaryAccountAddress();
+    temporaryClient = createClient({ chain: NETWORK, account: temporaryAccount });
+  }
+  return temporaryClient;
 }
 
 function getReadClient() {
@@ -154,7 +214,11 @@ export async function runCheck({
   onStatus("Simulating the check to estimate the fee. This can take a moment.");
   const estimate = await client.estimateTransactionFeesForWrite(write);
 
-  onStatus("Sending from the temporary browser account. No wallet confirmation.");
+  onStatus(
+    usingWallet()
+      ? "Confirm the transaction in your connected wallet."
+      : "Sending from the temporary Studio wallet. No wallet confirmation."
+  );
   const hash = await client.writeContract({
     ...write,
     fees: {

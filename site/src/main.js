@@ -1,5 +1,6 @@
 import { CHAINS, EXPLORER_URL, NETWORK_LABEL, REPO_URL } from "./config.js";
 import {
+  connectWallet,
   contractAddress,
   contractAddressIsSet,
   currentAccount,
@@ -9,6 +10,9 @@ import {
   readRecent,
   readUnverifiedLatest,
   runCheck,
+  useTemporaryAccount,
+  useWalletAccount,
+  usingWallet,
 } from "./contract.js";
 
 const DAI_SAMPLE = {
@@ -93,7 +97,10 @@ contract RugToken {
 };
 
 const dom = {
+  walletLabel: document.getElementById("wallet-label"),
   walletStatus: document.getElementById("wallet-status"),
+  walletToggle: document.getElementById("wallet-toggle"),
+  walletNote: document.getElementById("wallet-note"),
   deployNotice: document.getElementById("deploy-notice"),
   deployTitle: document.getElementById("deploy-title"),
   deployCopy: document.getElementById("deploy-copy"),
@@ -140,6 +147,7 @@ const VERDICTS = new Set(["SAFE", "SUSPICIOUS", "HONEYPOT", "UNREADABLE"]);
 let checkInFlight = false;
 let lookupInFlight = false;
 let recentLoading = false;
+let walletEventsBound = false;
 
 function el(tag, className = "", text = "") {
   const node = document.createElement(tag);
@@ -394,7 +402,7 @@ function describeError(error) {
     return "No agreement between validators. Nothing was saved. Try again.";
   }
   if (/insufficient funds|insufficient balance|balance too low/i.test(message)) {
-    return "The temporary browser account could not pay the network fee. Reload the page for a fresh account and try again.";
+    return "The write account could not pay the network fee. Reload the page for a fresh Studio wallet and try again.";
   }
   if (/Failed to fetch|NetworkError|fetch failed|load failed/i.test(message)) {
     return `Could not reach ${NETWORK_LABEL}. Check your connection and try again.`;
@@ -435,7 +443,75 @@ function fillChainSelects() {
 }
 
 function showAccount() {
+  const wallet = usingWallet();
+  dom.walletLabel.textContent = wallet ? "Your wallet connected" : "Studio wallet connected";
+  dom.walletToggle.textContent = wallet ? "Use Studio wallet" : "Use your wallet";
   setStatus(dom.walletStatus, currentAccount(), "");
+}
+
+function walletErrorMessage(error) {
+  const code = error?.code ?? error?.cause?.code;
+  const message = String(error?.message || error);
+  if (code === 4001 || /rejected|denied|cancel/i.test(message)) {
+    return "Wallet connection cancelled. Still using the Studio wallet.";
+  }
+  if (/No browser wallet|not installed/i.test(message)) {
+    return "No browser wallet found. Still using the Studio wallet.";
+  }
+  return `Could not connect the wallet. ${message} Still using the Studio wallet.`.slice(0, 240);
+}
+
+async function toggleWallet() {
+  if (usingWallet()) {
+    useTemporaryAccount();
+    showAccount();
+    setStatus(dom.walletNote, "Back on the Studio wallet.", "");
+    return;
+  }
+
+  dom.walletToggle.disabled = true;
+  dom.walletToggle.textContent = "Connecting...";
+  setStatus(dom.walletNote, "", "");
+
+  try {
+    await connectWallet();
+    bindWalletEvents();
+    showAccount();
+    setStatus(
+      dom.walletNote,
+      "Wallet connected. Checks ask for confirmation in the wallet.",
+      "success"
+    );
+  } catch (error) {
+    showAccount();
+    setStatus(dom.walletNote, walletErrorMessage(error), "warning");
+  } finally {
+    dom.walletToggle.disabled = false;
+  }
+}
+
+function bindWalletToggle() {
+  dom.walletToggle.addEventListener("click", toggleWallet);
+}
+
+function bindWalletEvents() {
+  const provider = window.ethereum;
+  if (!provider || typeof provider.on !== "function" || walletEventsBound) return;
+  walletEventsBound = true;
+
+  provider.on("accountsChanged", (accounts) => {
+    if (!usingWallet()) return;
+    const next = Array.isArray(accounts) ? String(accounts[0] || "") : "";
+    if (isAddressValid(next)) {
+      useWalletAccount(next);
+      showAccount();
+      setStatus(dom.walletNote, "Wallet account changed.", "");
+    } else {
+      useTemporaryAccount();
+      showAccount();
+      setStatus(dom.walletNote, "Wallet disconnected. Back on the Studio wallet.", "");
+    }
+  });
 }
 
 function clearResult(node) {
@@ -700,6 +776,8 @@ function init() {
   fillChainSelects();
   dom.repoLink.href = REPO_URL;
   showAccount();
+  bindWalletToggle();
+  bindWalletEvents();
   bindCheckForms();
   bindSamples();
   bindLookup();

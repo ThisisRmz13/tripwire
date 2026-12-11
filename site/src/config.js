@@ -7,7 +7,7 @@ export const NETWORK = studionet;
 export const NETWORK_LABEL = "GenLayer Studionet (test network)";
 export const EXPLORER_URL = "https://explorer-studio.genlayer.com";
 
-export const REPO_URL = "https://github.com/thisisrmz13/tripwire";
+export const REPO_URL = "https://github.com/ThisisRmz13/tripwire";
 
 // Numeric chain ids accepted by the contract.
 export const CHAINS = [
