@@ -1,0 +1,210 @@
+import { createAccount, createClient, isSuccessful } from "genlayer-js";
+import { CONTRACT_ADDRESS, NETWORK } from "./config.js";
+
+const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
+const READ_RETRIES = 240;
+
+let readClient = null;
+let writeClient = null;
+
+// The write account is generated in the browser and kept in memory only.
+let writeAccount = null;
+
+export function contractAddress() {
+  return CONTRACT_ADDRESS.trim();
+}
+
+export function contractAddressIsSet() {
+  return CONTRACT_ADDRESS.trim() !== "";
+}
+
+export function isContractConfigured() {
+  return ADDRESS_RE.test(contractAddress());
+}
+
+export function isAddressValid(value) {
+  return ADDRESS_RE.test(value);
+}
+
+export function currentAccount() {
+  if (!writeAccount) writeAccount = createAccount();
+  return writeAccount.address;
+}
+
+function getWriteClient() {
+  if (!writeClient) {
+    currentAccount();
+    writeClient = createClient({ chain: NETWORK, account: writeAccount });
+  }
+  return writeClient;
+}
+
+function getReadClient() {
+  if (!readClient) {
+    readClient = createClient({ chain: NETWORK });
+  }
+  return readClient;
+}
+
+async function readJson(functionName, args) {
+  if (!isContractConfigured()) {
+    throw new Error("The contract address is not configured.");
+  }
+  const raw = await getReadClient().readContract({
+    address: contractAddress(),
+    functionName,
+    args,
+    transactionHashVariant: "latest-final",
+  });
+  if (raw === "" || raw === null || raw === undefined) return null;
+  if (typeof raw === "object") return raw;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new Error("The contract returned a record that could not be read.");
+  }
+}
+
+// get_history and get_recent return a JSON array of JSON strings.
+function parseRecord(raw) {
+  if (typeof raw !== "string") return raw;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+export async function readUnverifiedLatest(chainId, address) {
+  return parseRecord(await readJson("get_unverified_latest", [chainId, address]));
+}
+
+export async function readHistory(chainId, address) {
+  const list = await readJson("get_history", [chainId, address, 0, 20]);
+  return Array.isArray(list) ? list.map(parseRecord).filter(Boolean) : [];
+}
+
+export async function readRecent() {
+  const list = await readJson("get_recent", [20]);
+  return Array.isArray(list) ? list.map(parseRecord).filter(Boolean) : [];
+}
+
+async function readLatest(chainId, address) {
+  return readJson("get_latest", [chainId, address]);
+}
+
+function transactionStatus(tx) {
+  return String(tx?.statusName ?? tx?.status ?? "").toUpperCase();
+}
+
+// genlayer-js 2.2.0 exposes the consensus result as `resultName`.
+const CONSENSUS_RESULTS = {
+  "0": "IDLE",
+  "1": "MAJORITY_AGREE",
+  "2": "MAJORITY_DISAGREE",
+  "3": "MAJORITY_TIMEOUT",
+  "4": "DETERMINISTIC_VIOLATION",
+  "5": "NO_MAJORITY",
+};
+
+function consensusResult(tx) {
+  return String(tx?.resultName ?? CONSENSUS_RESULTS[String(tx?.result)] ?? "").toUpperCase();
+}
+
+function noAgreementError() {
+  return new Error("No agreement between validators. Nothing was saved. Try again.");
+}
+
+function requireAgreement(tx) {
+  if (consensusResult(tx) !== "MAJORITY_AGREE") {
+    throw noAgreementError();
+  }
+}
+
+function waitTimeoutMessage() {
+  return "Consensus accepted the verdict, but it has not finalized yet. Look it up again in a minute.";
+}
+
+export async function runCheck({
+  kind,
+  chainId,
+  address,
+  sourceUrl = "",
+  pastedSource = "",
+  onStatus = () => {},
+}) {
+  if (!isContractConfigured()) {
+    throw new Error("The contract address is not configured.");
+  }
+  const client = getWriteClient();
+
+  const write =
+    kind === "verified"
+      ? {
+          address: contractAddress(),
+          functionName: "check_token",
+          args: [chainId, address],
+        }
+      : {
+          address: contractAddress(),
+          functionName: "check_token_unverified",
+          args: [chainId, address, sourceUrl, pastedSource],
+        };
+
+  onStatus("Simulating the check to estimate the fee. This can take a moment.");
+  const estimate = await client.estimateTransactionFeesForWrite(write);
+
+  onStatus("Sending from the temporary browser account. No wallet confirmation.");
+  const hash = await client.writeContract({
+    ...write,
+    fees: {
+      distribution: estimate.distribution,
+      messageAllocations: estimate.messageAllocations,
+      feeValue: estimate.feeValue,
+    },
+  });
+
+  onStatus("Waiting for validators. Consensus can take a minute or more.");
+  const decided = await client.waitForTransactionReceipt({
+    hash,
+    waitUntil: "decided",
+    retries: READ_RETRIES,
+    fullTransaction: true,
+  });
+
+  const decidedStatus = transactionStatus(decided);
+  if (decidedStatus !== "ACCEPTED" && decidedStatus !== "FINALIZED") {
+    throw noAgreementError();
+  }
+  requireAgreement(decided);
+
+  onStatus("Consensus accepted. Waiting for finalization.");
+  let finalTx;
+  try {
+    finalTx = await client.waitForFinalization({
+      hash,
+      retries: READ_RETRIES,
+      fullTransaction: true,
+    });
+  } catch (error) {
+    if (/Timed out waiting/i.test(String(error?.message))) {
+      throw new Error(waitTimeoutMessage());
+    }
+    throw error;
+  }
+
+  requireAgreement(finalTx);
+  if (!isSuccessful(finalTx)) {
+    throw new Error("The transaction finalized without a result. Nothing was saved. Try again.");
+  }
+
+  const record =
+    kind === "verified"
+      ? (await readLatest(chainId, address)) || (await readUnverifiedLatest(chainId, address))
+      : await readUnverifiedLatest(chainId, address);
+
+  if (!record) {
+    throw new Error("The transaction was accepted but the record could not be read. Use the lookup in a minute.");
+  }
+  return record;
+}

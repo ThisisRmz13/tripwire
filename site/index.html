@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tripwire: AI consensus on token source</title>
+  <meta name="description" content="Paste an EVM token address or source. GenLayer validators read it for honeypot and rug patterns, and the agreed verdict is stored on chain.">
+  <link rel="stylesheet" href="/src/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#checks">Skip to checks</a>
+
+  <header class="site-header page">
+    <div class="brand">
+      <p class="wordmark">Tripwire</p>
+      <p class="network">GenLayer Studionet (test network), reads need no wallet</p>
+    </div>
+    <div class="wallet">
+      <span class="eyebrow-label">Temporary write account</span>
+      <p id="wallet-status" class="wallet-status mono" role="status" aria-live="polite"></p>
+    </div>
+  </header>
+
+  <main id="main" class="page">
+    <section class="masthead" aria-labelledby="page-title">
+      <h1 id="page-title">Read the code before you trust the token.</h1>
+      <div class="masthead-copy">
+        <p>Tripwire fetches token source, sends it to GenLayer validators for an AI review, and stores the agreed verdict on chain. Validators check the same source and compare their results before anything is saved.</p>
+        <p>The chain selector is the token's chain. Checks run on GenLayer Studionet (test network). Writes use a temporary browser account, so no wallet is needed.</p>
+      </div>
+    </section>
+
+    <div class="wire" aria-hidden="true"></div>
+
+    <noscript>
+      <p class="notice-text">Tripwire needs JavaScript to read the contract. Enable it and reload the page.</p>
+    </noscript>
+
+    <section id="deploy-notice" class="notice" aria-labelledby="deploy-title" hidden>
+      <h2 id="deploy-title">Contract address not set</h2>
+      <p id="deploy-copy">Deploy the contract to GenLayer Studionet (test network), put its address in <code>site/src/config.js</code>, then reload. Checks, lookups, and the feed stay off until then.</p>
+    </section>
+
+    <section id="checks" class="checks" aria-label="Run a check">
+      <article class="panel" aria-labelledby="verified-title">
+        <div class="panel-head">
+          <h2 id="verified-title">Verified source</h2>
+        </div>
+        <p class="panel-intro">The contract fetches the verified source from Sourcify. You supply the chain and address.</p>
+        <form id="form-verified" class="check-form" novalidate>
+          <div class="field">
+            <label for="chain-verified">Chain</label>
+            <select id="chain-verified" name="chain"></select>
+          </div>
+          <div class="field">
+            <label for="address-verified">Token address</label>
+            <input id="address-verified" name="address" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0x plus 40 hex characters" aria-describedby="address-verified-hint">
+            <p id="address-verified-hint" class="hint">EVM address only.</p>
+          </div>
+          <div class="actions">
+            <button id="submit-verified" class="btn btn-primary" type="submit">Check verified source</button>
+            <button id="sample-dai" class="btn btn-secondary" type="button">Load DAI sample</button>
+          </div>
+          <p id="status-verified" class="status" role="status" aria-live="polite" hidden></p>
+        </form>
+        <div id="result-verified" class="result" tabindex="-1">
+          <p class="empty">No check yet. The verdict appears here after consensus.</p>
+        </div>
+      </article>
+
+      <article class="panel" aria-labelledby="unverified-title">
+        <div class="panel-head">
+          <h2 id="unverified-title">Unverified source</h2>
+          <span class="tag tag-unverified">UNVERIFIED</span>
+        </div>
+        <p class="panel-intro">Paste a source link or the code itself. This result is marked unverified and never replaces a verified check.</p>
+        <form id="form-unverified" class="check-form" novalidate>
+          <div class="field">
+            <label for="chain-unverified">Chain</label>
+            <select id="chain-unverified" name="chain"></select>
+          </div>
+          <div class="field">
+            <label for="address-unverified">Token address</label>
+            <input id="address-unverified" name="address" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0x plus 40 hex characters" aria-describedby="address-unverified-hint">
+            <p id="address-unverified-hint" class="hint">EVM address only. The address does not have to exist on chain.</p>
+          </div>
+          <div class="field">
+            <label for="url-unverified">Source link (optional)</label>
+            <input id="url-unverified" name="source-url" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://..." aria-describedby="url-unverified-hint">
+            <p id="url-unverified-hint" class="hint">https:// only, 300 characters or fewer. If a link and pasted code are both filled, the link is used.</p>
+          </div>
+          <div class="field">
+            <label for="source-unverified">Source code (optional)</label>
+            <textarea id="source-unverified" name="pasted-source" rows="6" spellcheck="false" placeholder="Paste the contract source here." aria-describedby="source-unverified-hint"></textarea>
+            <p id="source-unverified-hint" class="hint">The contract reviews the first 12,000 characters and flags a truncated source.</p>
+          </div>
+          <div class="actions">
+            <button id="submit-unverified" class="btn btn-primary" type="submit">Check unverified source</button>
+            <button id="sample-blacklist" class="btn btn-secondary" type="button">Load blacklist sample</button>
+          </div>
+          <p id="status-unverified" class="status" role="status" aria-live="polite" hidden></p>
+        </form>
+        <div id="result-unverified" class="result" tabindex="-1">
+          <p class="empty">No check yet. The verdict appears here after consensus.</p>
+        </div>
+      </article>
+    </section>
+
+    <section class="lookup" aria-labelledby="lookup-title">
+      <h2 id="lookup-title">Look up a saved check</h2>
+      <p class="section-note">Reads go straight to the contract. No wallet is needed.</p>
+      <form id="form-lookup" class="lookup-form" novalidate>
+        <div class="field">
+          <label for="chain-lookup">Chain</label>
+          <select id="chain-lookup" name="chain"></select>
+        </div>
+        <div class="field">
+          <label for="address-lookup">Token address</label>
+          <input id="address-lookup" name="address" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0x plus 40 hex characters">
+        </div>
+        <div class="actions">
+          <button id="submit-lookup" class="btn btn-primary" type="submit">Read saved checks</button>
+        </div>
+      </form>
+      <p id="status-lookup" class="status" role="status" aria-live="polite" hidden></p>
+      <div id="lookup-results" class="lookup-results">
+        <p class="empty">Enter a chain and address to see saved checks.</p>
+      </div>
+    </section>
+
+    <section class="feed" aria-labelledby="feed-title">
+      <div class="feed-head">
+        <div>
+          <h2 id="feed-title">Recent checks</h2>
+          <p class="section-note">The last 20 accepted writes, newest first.</p>
+        </div>
+        <button id="refresh-recent" class="btn btn-secondary" type="button">Refresh recent checks</button>
+      </div>
+      <p id="recent-status" class="status" role="status" aria-live="polite" hidden></p>
+      <ul id="recent-list" class="feed-list"></ul>
+    </section>
+  </main>
+
+  <footer class="site-footer page">
+    <div class="footer-links">
+      <a id="repo-link" href="https://github.com/thisisrmz13/tripwire" rel="noreferrer noopener" target="_blank">Source on GitHub</a>
+      <a id="contract-link" href="#" rel="noreferrer noopener" target="_blank" hidden>Contract on the explorer</a>
+      <span id="contract-missing">Contract not deployed yet</span>
+    </div>
+    <p class="footer-note">Verdicts come from AI consensus over code. A SAFE result means the checklist did not match the visible source. It is not an audit or financial advice.</p>
+  </footer>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
