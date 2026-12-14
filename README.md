@@ -8,12 +8,14 @@ AI consensus check for honeypot and rug patterns in EVM token source code. Point
 
 - Network: GenLayer Studionet (test network), chain ID 61999, RPC `https://studio.genlayer.com/api`
 - Live: https://tripwire-77g.pages.dev/
-- Contract: `0x601F3945F87b0e3d729A0db48E9b6e881b318023`, deployed 10 Dec 2026
-- Explorer: https://explorer-studio.genlayer.com/address/0x601F3945F87b0e3d729A0db48E9b6e881b318023
+- Contract: `0x73a47F013132CdD4746132fA88f5836EDE285C58`, deployed 14 Dec 2026 (tx `0x78988073000f5acd54eb07c0f7da45228bbd9b033944dfe9c7d005e5aed54c01`)
+- Explorer: https://explorer-studio.genlayer.com/address/0x73a47F013132CdD4746132fA88f5836EDE285C58
 - Repo: https://github.com/ThisisRmz13/tripwire
 - Site: `site/` (static Vite build)
 
 Reads need no wallet. Checks are writes. By default the site creates the temporary Studio wallet, a genlayer-js account in browser memory, signs locally, and sends the transaction to the Studionet RPC. The header also offers "Use your wallet": it requests a browser account, creates the write client with `window.ethereum`, and calls `client.connect("studionet")`, so each write needs a confirmation in the wallet. "Use Studio wallet" switches back. No private key is written to the repo, localStorage, or sessionStorage; a reload creates a fresh Studio wallet, so older temporary accounts are simply abandoned.
+
+Each write takes a unique `client_nonce` (generated per submission on the site), and the contract computes `check_id = sender.lower() + ":" + client_nonce.lower()`. Duplicate nonces from the same sender are rejected before any fetch or LLM call, every accepted result (including `UNREADABLE`) is stored under `checks[check_id]`, and `get_check(check_id)` reads back that exact check without falling back to older verified records.
 
 ## Run locally
 

@@ -33,6 +33,19 @@ def _validate_inputs(chain_id, address):
     return str(int(chain_id)) + ":" + address.lower()
 
 
+def _validate_client_nonce(client_nonce):
+    if not isinstance(client_nonce, str) or len(client_nonce) < 8 or len(client_nonce) > 64:
+        raise gl.vm.UserError("client_nonce must be 8 to 64 characters")
+    for ch in client_nonce:
+        if ch not in "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-":
+            raise gl.vm.UserError("client_nonce may only use letters, digits and hyphens")
+    return client_nonce.lower()
+
+
+def _check_key(checker, client_nonce):
+    return str(checker).lower() + ":" + client_nonce.lower()
+
+
 def _record(verdict, score, reasons, verified, truncated, proxy, match, source, source_url):
     return {
         "verdict": verdict,
@@ -239,14 +252,20 @@ class Tripwire(gl.Contract):
     count: TreeMap[str, u256]
     history: TreeMap[str, str]
     unverified_latest: TreeMap[str, str]
+    checks: TreeMap[str, str]
     recent: DynArray[str]
 
     def __init__(self):
         pass
 
     @gl.public.write
-    def check_token(self, chain_id: u256, address: str) -> str:
+    def check_token(self, chain_id: u256, address: str, client_nonce: str) -> str:
         key = _validate_inputs(chain_id, address)
+        nonce = _validate_client_nonce(client_nonce)
+        sender = str(gl.message.sender_address)
+        check_id = _check_key(sender, nonce)
+        if check_id in self.checks:
+            raise gl.vm.UserError("Duplicate client_nonce")
         cid = int(chain_id)
         sourcify_url = (
             "https://sourcify.dev/server/v2/contract/"
@@ -289,9 +308,10 @@ class Tripwire(gl.Contract):
             return _equivalent(leaders_res.calldata, leader_fn())
 
         result = gl.vm.run_nondet_unsafe(leader_fn, validator_fn)
-        record = _finalize(result, cid, address, str(gl.message.sender_address))
+        record = _finalize(result, cid, address, sender)
         record["source"] = "sourcify"
         record["source_url"] = sourcify_url
+        record["check_id"] = check_id
         stored = json.dumps(record, sort_keys=True)
         if _stores_verified(record):
             self.latest[key] = stored
@@ -300,12 +320,20 @@ class Tripwire(gl.Contract):
             self.count[key] = n + u256(1)
         else:
             self.unverified_latest[key] = stored
+        self.checks[check_id] = stored
         self.recent.append(stored)
         return stored
 
     @gl.public.write
-    def check_token_unverified(self, chain_id: u256, address: str, source_url: str, pasted_source: str) -> str:
+    def check_token_unverified(
+        self, chain_id: u256, address: str, source_url: str, pasted_source: str, client_nonce: str
+    ) -> str:
         key = _validate_inputs(chain_id, address)
+        nonce = _validate_client_nonce(client_nonce)
+        sender = str(gl.message.sender_address)
+        check_id = _check_key(sender, nonce)
+        if check_id in self.checks:
+            raise gl.vm.UserError("Duplicate client_nonce")
         cid = int(chain_id)
         url = source_url.strip()
         pasted = pasted_source[: SOURCE_LIMIT + 1]
@@ -341,13 +369,21 @@ class Tripwire(gl.Contract):
             return _equivalent(leaders_res.calldata, leader_fn())
 
         result = gl.vm.run_nondet_unsafe(leader_fn, validator_fn)
-        record = _finalize(result, cid, address, str(gl.message.sender_address))
+        record = _finalize(result, cid, address, sender)
         record["source"] = "url" if url else "pasted"
         record["source_url"] = url
+        record["check_id"] = check_id
         stored = json.dumps(record, sort_keys=True)
         self.unverified_latest[key] = stored
+        self.checks[check_id] = stored
         self.recent.append(stored)
         return stored
+
+    @gl.public.view
+    def get_check(self, check_id: str) -> str:
+        if not isinstance(check_id, str):
+            return ""
+        return self.checks.get(check_id.lower(), "")
 
     @gl.public.view
     def get_latest(self, chain_id: u256, address: str) -> str:

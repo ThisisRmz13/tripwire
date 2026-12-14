@@ -1,10 +1,10 @@
 # Tripwire test cases (Phase 2)
 
-Run these in GenLayer Studio on GenLayer Studionet (test network). The contract is deployed at `0x601F3945F87b0e3d729A0db48E9b6e881b318023`; use this file to re-run the cases after any change. All samples go through `check_token_unverified` (the UNVERIFIED path) with `chain_id = 1`; the addresses are placeholders and do not need to exist on chain, because the unverified path never touches an RPC.
+Run these in GenLayer Studio on GenLayer Studionet (test network). The contract was redeployed on 14 Dec 2026 at `0x73a47F013132CdD4746132fA88f5836EDE285C58` (deploy tx `0x78988073000f5acd54eb07c0f7da45228bbd9b033944dfe9c7d005e5aed54c01`). Only the two checks in the "Live checks run on 14 Dec 2026" section below have been run live against this deployment; the remaining cases are not yet re-run on it. All samples go through `check_token_unverified` (the UNVERIFIED path) with `chain_id = 1`; the addresses are placeholders and do not need to exist on chain, because the unverified path never touches an RPC.
 
 Offline first (no Studio): `python contract/selfcheck.py` checks UNREADABLE routing, dependency-file ordering, and the equivalence fields.
 
-Call arguments are positional: `check_token_unverified(chain_id, address, source_url, pasted_source)`. Pass `source_url = ""` when using pasted text.
+Call arguments are positional: `check_token_unverified(chain_id, address, source_url, pasted_source, client_nonce)`. Pass `source_url = ""` when using pasted text, and use a unique 8–64 character `client_nonce` (letters, digits, hyphens) per sender for each call (for example `"case1-clean-0001"`).
 
 ## Case 1 — clean ERC-20
 
@@ -225,18 +225,24 @@ For multi-file verified sources, project files come first when joining; paths co
 
 Address: DAI on chain 1, `0x6B175474E89094C44Da98b954EedeAC495271d0F`.
 
-Step 1: `check_token(1, "0x6B175474E89094C44Da98b954EedeAC495271d0F")`.
-Step 2: `check_token_unverified(1, "0x6B175474E89094C44Da98b954EedeAC495271d0F", "", <Case 2 source>)`.
+Step 1: `check_token(1, "0x6B175474E89094C44Da98b954EedeAC495271d0F", "case6-step1-0001")`.
+Step 2: `check_token_unverified(1, "0x6B175474E89094C44Da98b954EedeAC495271d0F", "", <Case 2 source>, "case6-step2-0002")`.
 
 Expected after step 1: `verified = true`, `truncated = false`, `proxy = false`, `match = "exact_match"`, and `verdict = SAFE` with `score = 10` or `verdict = SUSPICIOUS` with `score = 55`. `get_latest` returns the stored JSON and `get_count` returns 1.
 
 Expected after step 2: `unverified_latest` changes to the Case 2 verdict (`HONEYPOT` with score 90, or `SUSPICIOUS` with score 55) and `verified = false`; `get_latest` returns exactly the same JSON as after step 1 (byte-for-byte); `get_count` is still 1; `get_history` length is still 1; `get_recent` shows both records newest first, so the unverified record comes before the verified one.
 
-An UNREADABLE record is never written to `latest`, `history` or `count`, even when `verified = true`. It goes to `unverified_latest` and keeps its real `verified` flag.
+An UNREADABLE record is never written to `latest`, `history` or `count`, even when `verified = true`. It goes to `unverified_latest` and `checks[check_id]`, and keeps its real `verified` flag.
+
+## Case 7 — `check_id` isolation, UNREADABLE after verified, and nonce replay
+
+1. **Verified then UNREADABLE:** After Step 1 of Case 6 succeeds, call `check_token(1, "0x0000000000000000000000000000000000000001", "case7-unreadable-01")` (or a `check_token` call whose LLM output is unreadable) from sender `S`. Expected: `get_check(S.lower() + ":case7-unreadable-01")` returns the `UNREADABLE` record (`score = 0`), while `get_latest(1, "0x6B175474E89094C44Da98b954EedeAC495271d0F")` and `get_count` remain unchanged.
+2. **Two checks from one sender:** From the same sender `S`, run `check_token_unverified(1, "0x1111111111111111111111111111111111111111", "", <Case 1 source>, "case7-clean-0002")` and `check_token_unverified(1, "0x1111111111111111111111111111111111111111", "", <Case 2 source>, "case7-rug-0003")`. Expected: `get_check(S.lower() + ":case7-clean-0002")` returns `SAFE` (`score = 10`) and `get_check(S.lower() + ":case7-rug-0003")` returns `HONEYPOT` (`score = 90`) or `SUSPICIOUS`; neither overwrites the other.
+3. **Reused `client_nonce`:** Call `check_token_unverified(1, "0x1111111111111111111111111111111111111111", "", <Case 2 source>, "case7-clean-0002")` again from the same sender `S`. Expected: raises `gl.vm.UserError` (`Duplicate client_nonce`) before any fetch or LLM call, and `get_check(S.lower() + ":case7-clean-0002")` still returns the original `SAFE` record.
 
 ## Verified path with real Sourcify-verified addresses
 
-These use `check_token(chain_id, address)`; the contract builds the Sourcify URL itself.
+These use `check_token(chain_id, address, client_nonce)`; the contract builds the Sourcify URL itself.
 
 | Chain | Address | Sourcify at check time | Expected |
 |---|---|---|---|
@@ -245,12 +251,19 @@ These use `check_token(chain_id, address)`; the contract builds the Sourcify URL
 | 11155111 | `0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14` (WETH Sepolia) | `exact_match`, 1 file, 37,732 source chars | `verified = true`, `truncated = true`, verdict SUSPICIOUS with score 50 (or higher if a flag is true), never SAFE (enforced). |
 | 1 | `0x0000000000000000000000000000000000000001` | 404 on Sourcify | `verified = false`, verdict UNREADABLE, stored only in `unverified_latest`; `latest` stays empty. |
 
-Sanity checks before the Studio run (already true on 10 Dec 2026):
+Sourcify API sanity checks (observed 10 Dec 2026; not a live run of the 14 Dec 2026 contract):
 
 ```powershell
 Invoke-RestMethod 'https://sourcify.dev/server/v2/contract/1/0x6B175474E89094C44Da98b954EedeAC495271d0F?fields=sources,proxyResolution' | Select-Object match, verifiedAt
 Invoke-RestMethod 'https://sourcify.dev/server/v2/contract/1/0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48?fields=sources,proxyResolution' | Select-Object -ExpandProperty proxyResolution
 ```
+
+## Live checks run on 14 Dec 2026 (new contract `0x73a47F013132CdD4746132fA88f5836EDE285C58`, local site)
+
+Only these two checks were run live against the 14 Dec 2026 contract:
+
+- **DAI (`chain_id = 1`, `0x6B175474E89094C44Da98b954EedeAC495271d0F`):** `SUSPICIOUS`, `55/100`, verified Sourcify source, `exact_match`.
+- **`0x000000000000000000000000000000000000dEaD` (`chain_id = 1`):** `UNREADABLE`, `0/100`, no verified source, shown as its own result right after the DAI check.
 
 ## What must be verified in Studio
 

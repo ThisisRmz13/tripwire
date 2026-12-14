@@ -4,7 +4,7 @@ One-line pitch: point Tripwire at a token address (its verified source is fetche
 
 Category tag: DeFi
 Custom hashtags: #HONEYPOT DETECTION, #RUG SIGNALS
-Account: thisisrmz13. The contract is deployed from this account's Studio wallet on GenLayer Studionet (test network) at `0x601F3945F87b0e3d729A0db48E9b6e881b318023`. Use this account's GitHub for the repo if it has one, otherwise ask the user which GitHub to use.
+Account: thisisrmz13. The contract is deployed from this account's Studio wallet on GenLayer Studionet (test network) at `0x73a47F013132CdD4746132fA88f5836EDE285C58`. Use this account's GitHub for the repo if it has one, otherwise ask the user which GitHub to use.
 
 Read ./GENLAYER_NOTES.md first. Hard constraints there apply.
 
@@ -85,7 +85,7 @@ Phase 1, research: agent reads docs and Studio examples, confirms every API call
 
 Phase 2, contract: write contract/tripwire.py. Also write contract/TEST_CASES.md with six inputs (clean ERC-20, owner blacklist plus 99 percent tax setter, upgradeable proxy with no timelock, prompt-injection comment, source over 12000 characters, unverified submission against an address that already has a verified result) plus the live Sourcify-verified addresses to test the verified path. Stop.
 
-Phase 3, MANUAL: user pastes the contract into Studio, deploys from thisisrmz13 on GenLayer Studionet (test network), runs the six cases and the live verified addresses, and reports the verdicts. If a verdict flips between runs, the agent tightens the prompt and the label rules, then repeat. Deployed 10 Dec 2026 at `0x601F3945F87b0e3d729A0db48E9b6e881b318023`.
+Phase 3, MANUAL: user pastes the contract into Studio, deploys from thisisrmz13 on GenLayer Studionet (test network), runs the six cases and the live verified addresses, and reports the verdicts. If a verdict flips between runs, the agent tightens the prompt and the label rules, then repeat. Deployed 14 Dec 2026 at `0x73a47F013132CdD4746132fA88f5836EDE285C58` (deploy tx `0x78988073000f5acd54eb07c0f7da45228bbd9b033944dfe9c7d005e5aed54c01`).
 
 Phase 4, site: build the site with CONTRACT_ADDRESS empty. Run it locally. After the deploy, fill in the address and run it locally again.
 

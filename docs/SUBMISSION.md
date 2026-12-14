@@ -17,6 +17,7 @@ How to try it:
 
 Live site URL: https://tripwire-77g.pages.dev/
 GitHub URL: https://github.com/ThisisRmz13/tripwire
-Contract address: `0x601F3945F87b0e3d729A0db48E9b6e881b318023`
+Contract address: `0x73a47F013132CdD4746132fA88f5836EDE285C58`
+Deploy tx: `0x78988073000f5acd54eb07c0f7da45228bbd9b033944dfe9c7d005e5aed54c01`
 Deploy network: GenLayer Studionet (test network), chain ID 61999
-Explorer: https://explorer-studio.genlayer.com/address/0x601F3945F87b0e3d729A0db48E9b6e881b318023
+Explorer: https://explorer-studio.genlayer.com/address/0x73a47F013132CdD4746132fA88f5836EDE285C58

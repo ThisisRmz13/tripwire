@@ -1,7 +1,7 @@
 import { studionet } from "genlayer-js/chains";
 
-// Deployed from Studio on 10 Dec 2026.
-export const CONTRACT_ADDRESS = "0x601F3945F87b0e3d729A0db48E9b6e881b318023";
+// Deployed from Studio on 14 Dec 2026 (tx 0x78988073000f5acd54eb07c0f7da45228bbd9b033944dfe9c7d005e5aed54c01).
+export const CONTRACT_ADDRESS = "0x73a47F013132CdD4746132fA88f5836EDE285C58";
 
 export const NETWORK = studionet;
 export const NETWORK_LABEL = "GenLayer Studionet (test network)";

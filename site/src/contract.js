@@ -149,8 +149,33 @@ export async function readRecent() {
   return Array.isArray(list) ? list.map(parseRecord).filter(Boolean) : [];
 }
 
-async function readLatest(chainId, address) {
-  return readJson("get_latest", [chainId, address]);
+const CHECK_READ_ATTEMPTS = 6;
+const CHECK_READ_DELAY_MS = 1000;
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function readCheck(checkId) {
+  return parseRecord(await readJson("get_check", [checkId]));
+}
+
+async function readCheckWithRetry(checkId) {
+  const expectedId = checkId.toLowerCase();
+  for (let attempt = 0; attempt < CHECK_READ_ATTEMPTS; attempt += 1) {
+    if (attempt > 0) await delay(CHECK_READ_DELAY_MS);
+    try {
+      const record = await readCheck(expectedId);
+      if (record && String(record.check_id || "").toLowerCase() === expectedId) {
+        return record;
+      }
+    } catch {
+      // Retry transient read errors and indexing lag up to CHECK_READ_ATTEMPTS.
+    }
+  }
+  throw new Error(
+    `The transaction was accepted, but check_id ${expectedId} could not be read yet. Look it up again in a minute.`
+  );
 }
 
 function transactionStatus(tx) {
@@ -198,17 +223,22 @@ export async function runCheck({
   }
   const client = getWriteClient();
 
+  // Fixed before sending, so a wallet switch during the wait cannot change the key we read back.
+  const checker = currentAccount().toLowerCase();
+  const clientNonce = crypto.randomUUID();
+  const checkId = `${checker}:${clientNonce}`;
+
   const write =
     kind === "verified"
       ? {
           address: contractAddress(),
           functionName: "check_token",
-          args: [chainId, address],
+          args: [chainId, address, clientNonce],
         }
       : {
           address: contractAddress(),
           functionName: "check_token_unverified",
-          args: [chainId, address, sourceUrl, pastedSource],
+          args: [chainId, address, sourceUrl, pastedSource, clientNonce],
         };
 
   onStatus("Simulating the check to estimate the fee. This can take a moment.");
@@ -262,13 +292,5 @@ export async function runCheck({
     throw new Error("The transaction finalized without a result. Nothing was saved. Try again.");
   }
 
-  const record =
-    kind === "verified"
-      ? (await readLatest(chainId, address)) || (await readUnverifiedLatest(chainId, address))
-      : await readUnverifiedLatest(chainId, address);
-
-  if (!record) {
-    throw new Error("The transaction was accepted but the record could not be read. Use the lookup in a minute.");
-  }
-  return record;
+  return await readCheckWithRetry(checkId);
 }

@@ -321,7 +321,7 @@ function recordCard(record) {
   const sourceLine = el("p", "meta-line");
   const href = httpsUrl(record.sourceUrl);
   if (record.source === "sourcify") {
-    sourceLine.append(el("span", "", "Source: Sourcify, verified "));
+    sourceLine.append(el("span", "", record.verified ? "Source: Sourcify, verified " : "Source: Sourcify "));
     if (href) sourceLine.append(externalLink(href, "Sourcify record"));
   } else if (record.source === "url") {
     sourceLine.append(el("span", "", "Source: submitted link "));
